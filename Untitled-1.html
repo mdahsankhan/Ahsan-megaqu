@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Ahsan Mega Quize</title>
+<style>
+:root{
+    --bg:#1e1e2e;--card:#2a2a40;--accent:#6c5ce7;
+    --success:#55a630;--danger:#d63031;--text:#ddd;
+}
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',sans-serif;}
+body{background:var(--bg);color:var(--text);min-height:100vh;padding:15px;line-height:1.6;}
+.container{max-width:600px;margin:0 auto;background:var(--card);border-radius:18px;padding:25px;box-shadow:0 10px 30px rgba(0,0,0,.4);}
+h1,h2{text-align:center;color:#fff;margin-bottom:10px;}
+.subtitle{text-align:center;font-size:.9rem;opacity:.8;margin-bottom:20px;}
+.back{color:#aaa;font-size:.9rem;cursor:pointer;margin-bottom:15px;display:inline-block;}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:20px 0;}
+.card{background:rgba(255,255,255,.08);padding:16px;border-radius:12px;text-align:center;cursor:pointer;transition:.3s;border:2px solid transparent;}
+.card:hover{background:rgba(255,255,255,.15);transform:translateY(-4px);}
+.card.locked{opacity:.5;cursor:not-allowed;}
+.card.done{border-color:var(--success);}
+.progress{height:6px;background:#444;border-radius:3px;margin:15px 0;overflow:hidden;}
+.bar{height:100%;background:var(--success);width:0%;border-radius:3px;transition:.4s;}
+.question{font-size:1.25rem;margin:20px 0;font-weight:500;}
+.options{display:grid;gap:10px;margin:18px 0;}
+.option{padding:14px;background:rgba(255,255,255,.1);border-radius:10px;cursor:pointer;transition:.3s;}
+.option:hover{background:rgba(255,255,255,.2);}
+.option.correct{background:var(--success);color:#fff;}
+.option.wrong{background:var(--danger);color:#fff;}
+.btn{padding:11px 22px;background:#fff;color:var(--accent);border:none;border-radius:10px;font-weight:bold;cursor:pointer;margin:8px 4px;}
+.btn:disabled{opacity:.6;cursor:not-allowed;}
+.hidden{display:none;}
+.stats{background:rgba(0,0,0,.3);padding:14px;border-radius:10px;font-size:.95rem;margin-top:15px;}
+</style>
+    </head>
+    <body>
+  <div class="container">
+    
+    <!--Subject Select-->
+    <div id="subjects">
+    <h1>Ahsan Mega Quiz</h1>
+    <p class="subtitle">Unique Question for Students</p>
+    <div class="grid">
+    <div class="card" onclick="pickSubject(0)">General Knowledge</div>
+    <div class="card" onclick="pickSubject(1)">Mathematics</div>
+    <div class="card" onclick="pickSubject(2)">Science</div>
+    <div class="card" onclick="pickSubject(3)">History</div>
+    </div>
+    </div>
+
+    <!--lesson-->
+    <div id="lessons" class="hidden">
+     <div class="back" onclick="goBack('subjects')">Back</div>
+     <h2 id="sub-name"></h2>
+     <div class="grid" id="lesson-grid"></div>
+<div class="state" id="stats"></div>
+    </div>
+
+  <!--Quiz--> 
+  <div id="quiz" class="hidden">
+<div class="back" onclick="goBack('lessons')">Back</div>
+<h2 id="lesson-name"></h2>
+<div class="progress"><div class="bar" id="prog"></div></div>
+<div style="text-align:center;margin:10px 0;font-size:.95rem;" id="score">Q: 1/5 | correct: 0</div>
+<div class="question" id="q"></div>
+<div class="options" id="opts"></div>
+<button class="btn" id="next" style="display:none;margin:15px auto;" disabled>Next</button>
+  </div>
+
+  <!--Result-->
+  <div id="result" class="hidden">
+    <h2>Lesson Complete!</h2>
+    <div id="res-score" style="margin:20px 0; font-size:1.2rem; text-align:center;"></div>
+    <button class="btn" onclick="goBack('lessons')">Next Lesson</button>
+  </div>
+  
+  </div>
+
+  <script>
+    const subjects =['General Knowledge','Mathematics','Science','History'];
+    const TOTAL_LESSONS =20;
+    let state = {sub:0, les:0, q:0, correct:0};
+    let selected = null;
+
+    let data = JSON.parse(localStorage.getItem('quizData')) || {
+   done: Array.from({length:4},()=>Array(TOTAL_LESSONS).fill(false)),
+   score: Array.from({length:4},()=>Array(TOTAL_LESSONS).fill(0))
+    };
+    function save(){localStorage.setItem('quizData',JSON.stringify(data));}
+
+    /*-----------------------------------------
+    QUESTION POOL - 4 OPYIONS EVERYWHERE
+    ------------------------------------------- */
+    const pool = {
+      0: (function(){
+        const gk = [
+   ["Capital of France?", "Paris", ["Lundon", "Berlin", "Madrid"]],
+["What is the capital city of India?", "New Delhi", ["Mumbai", "Kolkata", "Chennai"]],
+["Which animal is the national animal of India?", "Tiger", ["Lion", "Elephant", "Peacock"]],
+["What is the national flower of India?", "Lotus", ["Rose", "Sunflower", "Jasmine"]],
+["Which is the highest mountain peak in the world?", "Mount Everest", ["K2", "Kangchenjunga", "Makalu"]],
+["What is the national sport of India?", "Hockey", ["Cricket", "Kabaddi", "Football"]],
+["When was the Indian Constitution adopted?", "26 January 1950", ["15 August 1947", "26 November 1949", "2 October 1948"]],
+["Who was the first Prime Minister of India?", "Jawaharlal Nehru", ["Sardar Patel", "Mahatma Gandhi", "Rajendra Prasad"]],
+["Which planet is closest to the Sun?", "Mercury", ["Venus", "Earth", "Mars"]],
+["What is the longest bone in the human body?", "Femur", ["Tibia", "Humerus", "Fibula"]],
+["Which is the largest state in India by area?", "Rajasthan", ["Madhya Pradesh", "Maharashtra", "Uttar Pradesh"]],
+["Which is the smallest state in India by area?", "Goa", ["Sikkim", "Tripura", "Manipur"]],
+["Which is the largest ocean in the world?", "Pacific Ocean", ["Atlantic Ocean", "Indian Ocean", "Arctic Ocean"]],
+["What is the full form of DNA?", "Deoxyribonucleic Acid", ["Ribonucleic Acid", "Deoxyribose Nucleic Acid", "Dynamic Nucleic Acid"]],
+["Which is the longest river in India?", "Ganga", ["Yamuna", "Brahmaputra", "Godavari"]],
+["What is the capital of Australia?", "Canberra", ["Sydney", "Melbourne", "Perth"]],
+["In how many categories is the Nobel Prize awarded?", "6", ["5", "7", "4"]],
+["Who is known as the Father of the Indian Constitution?", "Dr. B.R. Ambedkar", ["Jawaharlal Nehru", "Mahatma Gandhi", "Sardar Patel"]],
+["Which is the coldest continent on Earth?", "Antarctica", ["Greenland", "Siberia", "Himalayas"]],
+["Who wrote the Indian national anthem 'Jana Gana Mana'?", "Rabindranath Tagore", ["Bankim Chandra Chatterjee", "Subhas Chandra Bose", "Mahatma Gandhi"]],
+["How many bones are there in the adult human body?", "206", ["208", "210", "200"]],
+["Which is the longest river in the world?", "Nile", ["Amazon", "Yangtze", "Mississippi"]],
+["Which state in India produces the most tea?", "Assam", ["West Bengal", "Tamil Nadu", "Kerala"]],
+["When was the United Nations established?", "1945", ["1919", "1939", "1950"]],
+["What is the national bird of India?", "Peacock", ["Parrot", "Cuckoo", "Eagle"]],
+["Which is the fastest land animal?", "Cheetah", ["Lion", "Horse", "Deer"]],
+["Which is the oldest stock exchange in India?", "Bombay Stock Exchange", ["National Stock Exchange", "Calcutta Stock Exchange", "Madras Stock Exchange"]],
+["What is the largest organ in the human body?", "Skin", ["Liver", "Lungs", "Heart"]],
+["The Summer Olympic Games are held every how many years?", "4", ["2", "3", "5"]],
+["Who designed the Indian national flag?", "Pingali Venkayya", ["Rabindranath Tagore", "Mahatma Gandhi", "Jawaharlal Nehru"]],
+["What is the shape of the Earth?", "Geoid", ["Perfect sphere", "Flat", "Oblate spheroid"]],
+["Which Indian state has the highest population?", "Uttar Pradesh", ["Bihar", "Maharashtra", "West Bengal"]],
+["Which disease is caused by deficiency of Vitamin C?", "Scurvy", ["Beriberi", "Rickets", "Night blindness"]],
+["Which Indian state has the longest coastline?", "Gujarat", ["Andhra Pradesh", "Tamil Nadu", "Kerala"]],
+["When did World War II end?", "1945", ["1918", "1939", "1947"]],
+["What is the national fruit of India?", "Mango", ["Apple", "Banana", "Grapes"]],
+["Which is the largest planet in our solar system?", "Jupiter", ["Saturn", "Earth", "Neptune"]],
+["When was the Reserve Bank of India established?", "1935", ["1947", "1921", "1950"]],
+["Which is the highest waterfall in India?", "Jog Falls", ["Nohkalikai", "Dudhsagar", "Shivanasamudra"]],
+["How many chromosomes are there in a normal human cell?", "46", ["48", "44", "23"]],
+["What is India's national song?", "Vande Mataram", ["Jana Gana Mana", "Saare Jahan Se Achha", "Subhas Chandra Bose song"]],
+["Which country has the highest population in the world as of 2026?", "India", ["China", "USA", "Indonesia"]],
+["Who discovered penicillin?", "Alexander Fleming", ["Louis Pasteur", "Thomas Edison", "Isaac Newton"]],
+["How many High Courts are there in India?", "25", ["24", "28", "29"]],
+["Which is the smallest ocean in the world?", "Arctic Ocean", ["Indian Ocean", "Atlantic Ocean", "Pacific Ocean"]],
+["What is the national tree of India?", "Banyan", ["Peepal", "Neem", "Mango tree"]],
+["Who was the first female President of India?", "Pratibha Patil", ["Indira Gandhi", "Sushma Swaraj", "Draupadi Murmu"]],
+["Which is the control center of the human body?", "Brain", ["Heart", "Liver", "Kidney"]],
+["Which is the largest port in India?", "Mumbai Port", ["Kandla", "Chennai", "Visakhapatnam"]],
+["What is the currency of Japan?", "Yen", ["Won", "Dollar", "Rupee"]],
+["Who is known as the Iron Man of India?", "Sardar Vallabhbhai Patel", ["Subhas Chandra Bose", "Bhagat Singh", "Lala Lajpat Rai"]],
+["Which gas is most abundant in Earth's atmosphere?", "Nitrogen", ["Oxygen", "Carbon Dioxide", "Argon"]],
+["In which year did India win its first Cricket World Cup?", "1983", ["1975", "1987", "2007"]],
+["What is the full form of UNESCO?", "United Nations Educational, Scientific and Cultural Organization", ["United Nations Economic and Social Council", "United Nations Environment Programme", "United Nations Security Council"]],
+["Which is the hottest continent on Earth?", "Africa", ["Asia", "Australia", "South America"]],
+["Who invented the telephone?", "Alexander Graham Bell", ["Thomas Edison", "Nikola Tesla", "Guglielmo Marconi"]],
+["What is the national animal of Australia?", "Kangaroo", ["Koala", "Emu", "Platypus"]],
+["Which vitamin is also known as ascorbic acid?", "Vitamin C", ["Vitamin A", "Vitamin B", "Vitamin D"]],
+["In which city is the Taj Mahal located?", "Agra", ["Delhi", "Jaipur", "Varanasi"]],
+["Who was the first President of independent India?", "Rajendra Prasad", ["Jawaharlal Nehru", "Sardar Patel", "Dr. Rajendra Prasad"]],
+["What is the chemical symbol for gold?", "Au", ["Ag", "Fe", "Cu"]],
+["Which is the largest desert in the world?", "Antarctic Desert", ["Sahara", "Gobi", "Kalahari"]],
+["Who wrote the book 'Discovery of India'?", "Jawaharlal Nehru", ["Mahatma Gandhi", "Subhas Chandra Bose", "Rabindranath Tagore"]],
+["What is the boiling point of water in Celsius?", "100", ["0", "212", "32"]],
+["Which planet is known as the Red Planet?", "Mars", ["Venus", "Jupiter", "Mercury"]],
+["In which year was the Battle of Plassey fought?", "1757", ["1857", "1526", "1947"]],
+["What is the national game of USA?", "Baseball", ["American Football", "Basketball", "Ice Hockey"]],
+["Which element has the atomic number 1?", "Hydrogen", ["Helium", "Oxygen", "Carbon"]],
+["Who is the current President of India (as of 2026)?", "Droupadi Murmu", ["Ram Nath Kovind", "Pranab Mukherjee", "A.P.J. Abdul Kalam"]],
+["What is the capital of France?", "Paris", ["London", "Berlin", "Madrid"]],
+["Which is the smallest continent by area?", "Australia", ["Europe", "Antarctica", "South America"]],
+["Who discovered gravity?", "Isaac Newton", ["Albert Einstein", "Galileo Galilei", "Archimedes"]],
+["What is the pH value of pure water?", "7", ["0", "14", "1"]],
+["Which Indian state is known as the 'Spice Garden of India'?", "Kerala", ["Karnataka", "Tamil Nadu", "Andhra Pradesh"]],
+["In which sport is the term 'checkmate' used?", "Chess", ["Boxing", "Tennis", "Cricket"]],
+["What is the full form of HTTP?", "HyperText Transfer Protocol", ["High Text Transfer Protocol", "Hyper Transfer Text Protocol", "Hyperlink Text Protocol"]],
+["Which is the deepest ocean trench?", "Mariana Trench", ["Puerto Rico Trench", "Java Trench", "Tonga Trench"]],
+["Who was the first woman Prime Minister of India?", "Indira Gandhi", ["Sonia Gandhi", "Pratibha Patil", "Sushma Swaraj"]],
+["What gas do plants absorb during photosynthesis?", "Carbon Dioxide", ["Oxygen", "Nitrogen", "Hydrogen"]],
+["Which city is known as the 'City of Joy'?", "Kolkata", ["Mumbai", "Delhi", "Chennai"]],
+["What is the national emblem of India?", "Lion Capital of Ashoka", ["Tiger", "Lotus", "Peacock"]],
+["Which is the largest gland in the human body?", "Liver", ["Pancreas", "Thyroid", "Pituitary"]],
+["In which year did India conduct its first nuclear test?", "1974", ["1998", "1965", "1947"]],
+["What is the currency of the United Kingdom?", "Pound Sterling", ["Euro", "Dollar", "Yen"]],
+["Which scientist developed the theory of relativity?", "Albert Einstein", ["Isaac Newton", "Stephen Hawking", "Galileo Galilei"]],
+["What is the national river of India?", "Ganga", ["Yamuna", "Brahmaputra", "Godavari"]],
+["Who is known as the Missile Man of India?", "A.P.J. Abdul Kalam", ["Homi Bhabha", "Vikram Sarabhai", "Satyendra Nath Bose"]]
+      ];
+   const list = [];
+   for(let i=0; i<100; i++){
+    const [q, a, wrongs] = gk[i % gk.length];
+    list.push([q, a, shuffle([a, ...wrongs])]);
+   }
+   return list;
+})(),
+
+1: (function(){
+   const ops = ['+', '-', '*', '/'];
+   const list = [];
+   for(let les=0; les<TOTAL_LESSONS; les++){
+    for(let q=0; q<5; q++){
+   const a = 2 + (les % 15);
+   const b = 2 + (q % 12);
+   const op = ops[q % 4];
+   let res;
+   if(op === '+') res = a + b;
+   else if(op === '-') res = a - b;
+   else if(op === '*') res = a * b;
+   else {
+  const div = a * b; //Force integer result for /
+  res = (div / b).toFixed(0);
+   }
+   const wrong = [
+    (parseFloat(res) + 1).toString(),
+    (parseFloat(res) - 1).toString(),
+    (parseFloat(res) + 2).toString()
+]; 
+list.push([`${a} ${op} ${b} = ?`, res.toString(), shuffle([res.toString(), ...wrong])]);
+    }
+}
+return list;
+})(),
+
+2: (function(){
+    const sci = [
+   
+["SI unit of force?", "Newton", ["Pascal","Ahsan","Watt"]],
+["SI unit of energy?","Joule",["Newton","Watt","Volt"]],
+["Speed of light is approximately?","3×10^8 m/s",["3×10^6 m/s","3×10^7 m/s","3×10^9 m/s"]],
+["Instrument to measure temperature?","Thermometer",["Barometer","Hygrometer","Ammeter"]],
+["Instrument to measure pressure?","Barometer",["Thermometer","Voltmeter","Galvanometer"]],
+["Unit of electric current?","Ampere",["Volt","Ohm","Watt"]],
+["Unit of voltage?","Volt",["Ampere","Watt","Joule"]],
+["Acceleration due to gravity on Earth?","9.8 m/s²",["8.9 m/s²","10 m/s²","9 m/s²"]],
+["Mirror used in cars?","Convex mirror",["Concave mirror","Plane mirror","None"]],
+["Device to measure electric current?","Ammeter",["Voltmeter","Ohmmeter","Barometer"]],
+["Sound cannot travel through?","Vacuum",["Water","Air","Steel"]],
+["Unit of power?","Watt",["Joule","Newton","Volt"]],
+["Energy stored in food?","Chemical energy",["Heat energy","Light energy","Sound energy"]],
+["Force that pulls objects to Earth?","Gravity",["Magnetism","Friction","Tension"]],
+["Boiling point of water?","100°C",["90°C","110°C","120°C"]],
+["Freezing point of water?","0°C",["-1°C","1°C","2°C"]],
+["Lens used to correct myopia?","Concave lens",["Convex lens","Plane lens","None"]],
+["Unit of resistance?","Ohm",["Volt","Ampere","Watt"]],
+["Light year measures?","Distance",["Time","Speed","Energy"]],
+["Energy of moving object?","Kinetic energy",["Potential energy","Heat energy","Sound energy"]],
+["Device to see distant objects?","Telescope",["Microscope","Periscope","Stethoscope"]],
+["Reflection occurs in?","Mirror",["Glass","Water","Air"]],
+["Charge of electron?","Negative",["Positive","Neutral","Both"]],
+["SI unit of frequency?","Hertz",["Newton","Watt","Joule"]],
+["Earth revolves around?","Sun",["Moon","Mars","Jupiter"]],
+["Chemical formula of water?","H2O",["CO2","O2","NaCl"]],
+["Atomic number of Hydrogen?","1",["2","8","6"]],
+["Symbol of Sodium?","Na",["So","Sn","S"]],
+["Symbol of Potassium?","K",["P","Po","Pt"]],
+["Gas used in balloons?","Helium",["Hydrogen","Oxygen","Nitrogen"]],
+["pH value of pure water?","7",["6","8","5"]],
+["Most abundant gas in air?","Nitrogen",["Oxygen","CO2","Hydrogen"]],
+["Gas essential for breathing?","Oxygen",["Hydrogen","Nitrogen","Helium"]],
+["Acid turns blue litmus?","Red",["Green","Yellow","Blue"]],
+["Base turns red litmus?","Blue",["Red","Yellow","Green"]],
+["Common salt formula?","NaCl",["KCl","HCl","CaCl2"]],
+["Atomic number of Oxygen?","8",["6","7","9"]],
+["Hardest natural substance?","Diamond",["Gold","Iron","Silver"]],
+["Gas causing global warming?","CO2",["O2","N2","H2"]],
+["Metal liquid at room temp?","Mercury",["Iron","Gold","Silver"]],
+["Symbol of Gold?","Au",["Ag","Gd","Go"]],
+["Symbol of Iron?","Fe",["Ir","In","F"]],
+["Chemical formula of CO2?","Carbon dioxide",["Carbon monoxide","Oxygen","Methane"]],
+["Process of rusting requires?","Oxygen",["Hydrogen","Nitrogen","Helium"]],
+["Strongest acid among?","HCl",["NaOH","KOH","CaO"]],
+["Atomic number of Carbon?","6",["5","7","8"]],
+["Symbol of Silver?","Ag",["Au","Si","Sn"]],
+["Water is example of?","Compound",["Element","Mixture","Metal"]],
+["Mix of sand and water is?","Mixture",["Compound","Element","Solution"]],
+["Burning is example of?","Chemical change",["Physical change","Both","None"]],
+["Milk is example of?","Colloid",["Solution","Element","Compound"]],
+["Ozone layer protects from?","UV rays",["IR rays","X rays","Gamma rays"]],
+["Acid in stomach?","HCl",["H2SO4","HNO3","NaOH"]],
+["Baking soda formula?","NaHCO3",["NaCl","KCl","HCl"]],
+["Symbol of Calcium?","Ca",["Cl","C","Co"]],
+["Atomic number of Nitrogen?","7",["6","8","9"]],
+["Chemical formula of methane?","CH4",["CO2","C2H6","H2O"]],
+["Strong base example?","NaOH",["HCl","CO2","H2O"]],
+["Gas used in photosynthesis?","CO2",["O2","N2","H2"]],
+["Most reactive metal?","Potassium",["Gold","Silver","Iron"]],
+["Largest organ of human body?","Skin",["Heart","Liver","Brain"]],
+["Pump of human body?","Heart",["Brain","Liver","Kidney"]],
+["Blood color due to?","Hemoglobin",["Water","Oxygen","Iron"]],
+["Photosynthesis occurs in?","Leaves",["Root","Stem","Flower"]],
+["Gas released in photosynthesis?","Oxygen",["CO2","Nitrogen","Hydrogen"]],
+["Basic unit of life?","Cell",["Tissue","Organ","Atom"]],
+["Largest bone in body?","Femur",["Skull","Rib","Spine"]],
+["Smallest bone in body?","Stapes",["Femur","Tibia","Ulna"]],
+["Vitamin from sunlight?","Vitamin D",["Vitamin A","Vitamin B","Vitamin C"]],
+["Disease caused by lack of Vitamin C?","Scurvy",["Rickets","Night blindness","Anemia"]],
+["Disease caused by bacteria?","Tuberculosis",["Malaria","Flu","Covid"]],
+["Malaria caused by?","Plasmodium",["Virus","Bacteria","Fungus"]],
+["Largest planet?","Jupiter",["Mars","Earth","Saturn"]],
+["Closest planet to Sun?","Mercury",["Venus","Earth","Mars"]],
+["Human normal temperature?","37°C",["35°C","36°C","38°C"]],
+["Human blood group system?","ABO",["XYZ","ABC","DEF"]],
+["Organ for breathing?","Lungs",["Heart","Liver","Kidney"]],
+["Plant makes food by?","Photosynthesis",["Respiration","Digestion","Fermentation"]],
+["Green pigment in plants?","Chlorophyll",["Carotene","Xanthophyll","None"]],
+["Largest gland?","Liver",["Heart","Kidney","Brain"]],
+["Human has how many teeth (adult)?","32",["28","30","34"]],
+["Brain controls?","Body functions",["Digestion","Breathing","Blood"]],
+["Red blood cells carry?","Oxygen",["CO2","Nitrogen","Hydrogen"]],
+["White blood cells help in?","Immunity",["Digestion","Breathing","Circulation"]],
+["Plants breathe through?","Stomata",["Root","Stem","Leaf vein"]],
+["Largest artery?","Aorta",["Vein","Capillary","Valve"]],
+["Part of eye for vision?","Retina",["Cornea","Iris","Lens"]],
+["Normal human heartbeat per min?","72",["60","70","80"]],
+["Sun is a?","Star",["Planet","Moon","Asteroid"]],
+["Human skeleton bones?","206",["200","205","210"]],
+["Frog belongs to?","Amphibian",["Reptile","Bird","Mammal"]],
+["Whale is?","Mammal",["Fish","Reptile","Bird"]],
+["Birds breathe by?","Lungs",["Gills","Skin","Trachea"]],
+["Fish breathe by?","Gills",["Lungs","Skin","Nose"]],
+["Largest cell?","Ostrich egg",["RBC","Nerve cell","Skin cell"]],
+["Virus discovered by?","Ivanovsky",["Pasteur","Darwin","Newton"]],
+["Blood is what type of tissue?","Connective tissue",["Muscle","Nerve","Epithelial"]],
+["Genetic material?","DNA",["RNA","Protein","Cell"]],
+["Father of Genetics?","Mendel",["Darwin","Newton","Einstein"]],
+["Unit of energy?", "Joule", ["Watt", "Newton","Ampere"]]
+];
+const list = [];
+for(let i=0; i<100; i++){
+    const [q, a, wrongs] = sci[i % sci.length];
+    list.push([q, a, shuffle([a, ...wrongs])]);
+}
+return list;
+})(),
+
+3: (function(){
+const hist = [
+  ["Ahsan date of barth?","2000", ["1985","2015","2025"]],
+    ["Who was the first President of the United States?", "George Washington", ["Thomas Jefferson", "Abraham Lincoln", "John Adams"]],
+    ["In which year did the American Revolution begin?", "1775", ["1776", "1789", "1812"]],
+    ["Who was the last emperor of the Mughal Empire?", "Bahadur Shah Zafar", ["Akbar", "Shah Jahan", "Aurangzeb"]],
+    ["The Battle of Plassey was fought in which year?", "1757", ["1764", "1857", "1526"]],
+    ["Who is known as the Father of Indian Constitution?", "B.R. Ambedkar", ["Mahatma Gandhi", "Jawaharlal Nehru", "Sardar Patel"]],
+    ["The Renaissance began first in which country?", "Italy", ["France", "Germany", "England"]],
+    ["Who discovered America in 1492?", "Christopher Columbus", ["Vasco da Gama", "Ferdinand Magellan", "Marco Polo"]],
+    ["In which year did the French Revolution begin?", "1789", ["1776", "1815", "1848"]],
+    ["Who was the first Prime Minister of independent India?", "Jawaharlal Nehru", ["Sardar Patel", "Rajendra Prasad", "Subhas Chandra Bose"]],
+    ["The Indus Valley Civilization was mainly located in which present-day country?", "Pakistan", ["India", "Afghanistan", "Nepal"]],
+    ["Who built the Taj Mahal?", "Shah Jahan", ["Akbar", "Jahangir", "Aurangzeb"]],
+    ["The Quit India Movement was launched in which year?", "1942", ["1930", "1947", "1920"]],
+    ["Who was the first woman Prime Minister of India?", "Indira Gandhi", ["Sarojini Naidu", "Sonia Gandhi", "Pratibha Patil"]],
+    ["The Battle of Waterloo was fought in which year?", "1815", ["1805", "1798", "1821"]],
+    ["Who was known as the Iron Man of India?", "Sardar Vallabhbhai Patel", ["Subhas Chandra Bose", "Bhagat Singh", "Lala Lajpat Rai"]],
+    ["The Russian Revolution took place in which year?", "1917", ["1905", "1929", "1945"]],
+    ["Who was the founder of the Maurya Empire?", "Chandragupta Maurya", ["Ashoka", "Bindusara", "Samudragupta"]],
+    ["The Dandi Salt March was led by whom?", "Mahatma Gandhi", ["Jawaharlal Nehru", "Subhas Chandra Bose", "Bhagat Singh"]],
+    ["In which year did India gain independence?", "1947", ["1945", "1950", "1939"]],
+    ["Who was the first Mughal emperor in India?", "Babur", ["Humayun", "Akbar", "Sher Shah Suri"]],
+    ["The Non-Cooperation Movement was launched in which year?", "1920", ["1930", "1942", "1919"]],
+    ["Who wrote the book 'Discovery of India'?", "Jawaharlal Nehru", ["Mahatma Gandhi", "Subhas Chandra Bose", "R.C. Majumdar"]],
+    ["The First Battle of Panipat was fought in which year?", "1526", ["1556", "1761", "1757"]],
+    ["Who was the founder of the Sikh Empire?", "Maharaja Ranjit Singh", ["Guru Nanak", "Guru Gobind Singh", "Banda Bahadur"]],
+    ["The Partition of Bengal took place in which year?", "1905", ["1911", "1947", "1857"]],
+    ["Who was the first Governor-General of independent India?", "Lord Mountbatten", ["C. Rajagopalachari", "Lord Wavell", "Lord Dalhousie"]],
+    ["The Civil Disobedience Movement began with which event?", "Dandi March", ["Champaran Satyagraha", "Kheda Satyagraha", "Quit India"]],
+    ["Who was the last Viceroy of India?", "Lord Mountbatten", ["Lord Wavell", "Lord Linlithgow", "Lord Curzon"]],
+    ["The Gupta Empire is often called the Golden Age of which country?", "India", ["China", "Greece", "Egypt"]],
+    ["Who led the 1857 Revolt in Kanpur?", "Nana Sahib", ["Rani Lakshmibai", "Tatya Tope", "Mangal Pandey"]],
+    ["The Jallianwala Bagh Massacre occurred in which year?", "1919", ["1921", "1930", "1942"]],
+    ["Who was the first ruler to use artillery in India on a large scale?", "Babur", ["Sher Shah Suri", "Akbar", "Shivaji"]],
+    ["The Simon Commission arrived in India in which year?", "1928", ["1930", "1919", "1942"]],
+    ["Who founded the Brahmo Samaj?", "Raja Ram Mohan Roy", ["Dayanand Saraswati", "Swami Vivekananda", "Ishwar Chandra Vidyasagar"]],
+    ["The Battle of Haldighati was fought between whom?", "Akbar and Maharana Pratap", ["Babur and Rana Sanga", "Aurangzeb and Shivaji", "Sher Shah and Humayun"]],
+    ["In which year was the Indian National Congress founded?", "1885", ["1905", "1919", "1942"]],
+    ["Who gave the slogan 'Inquilab Zindabad'?", "Bhagat Singh", ["Subhas Chandra Bose", "Chandra Shekhar Azad", "Lala Lajpat Rai"]],
+    ["The Khilafat Movement was launched in which year?", "1919", ["1922", "1930", "1942"]],
+    ["Who was the first Sultan of Delhi?", "Qutb-ud-din Aibak", ["Iltutmish", "Alauddin Khilji", "Balban"]],
+    ["The Rowlatt Act was passed in which year?", "1919", ["1909", "1922", "1935"]],
+    ["Who was called 'Frontier Gandhi'?", "Khan Abdul Ghaffar Khan", ["Maulana Abul Kalam Azad", "Abul Kalam", "Liaquat Ali Khan"]],
+    ["The Second Battle of Panipat was fought in which year?", "1556", ["1526", "1761", "1757"]],
+    ["Who founded the Arya Samaj?", "Swami Dayanand Saraswati", ["Raja Ram Mohan Roy", "Swami Vivekananda", "Annie Besant"]],
+    ["The Cabinet Mission Plan was announced in which year?", "1946", ["1942", "1947", "1935"]],
+    ["Who was the first Mughal emperor to introduce gunpowder artillery widely?", "Babur", ["Akbar", "Humayun", "Jahangir"]],
+    ["The Champaran Satyagraha took place in which year?", "1917", ["1920", "1930", "1942"]],
+    ["Who was the founder of the Vijayanagara Empire?", "Harihara and Bukka", ["Krishnadevaraya", "Deva Raya", "Saluva Narasimha"]],
+    ["The Poona Pact was signed in which year?", "1932", ["1929", "1942", "1919"]],
+    ["Who led the Revolt of 1857 in Jhansi?", "Rani Lakshmibai", ["Begum Hazrat Mahal", "Nana Sahib", "Tatya Tope"]],
+    ["The Cripps Mission came to India in which year?", "1942", ["1939", "1946", "1947"]],
+    ["Who was the first Governor-General of British India?", "Warren Hastings", ["Lord Cornwallis", "Lord Wellesley", "Lord Dalhousie"]],
+    ["The Swadeshi Movement was launched in which year?", "1905", ["1911", "1920", "1930"]],
+    ["Who wrote 'Anandmath'?", "Bankim Chandra Chatterjee", ["Rabindranath Tagore", "Munshi Premchand", "Sarat Chandra"]],
+    ["The Third Battle of Panipat was fought in which year?", "1761", ["1556", "1526", "1757"]],
+    ["Who founded the Theosophical Society in India?", "Annie Besant", ["Helena Blavatsky", "Swami Vivekananda", "Dayanand Saraswati"]],
+    ["The Lucknow Pact was signed in which year?", "1916", ["1919", "1929", "1935"]],
+    ["Who was the first ruler of the Slave Dynasty?", "Qutb-ud-din Aibak", ["Iltutmish", "Raziya Sultan", "Balban"]],
+    ["The Kuka Movement was associated with which religion?", "Sikh", ["Hindu", "Muslim", "Jain"]],
+    ["Who gave the slogan 'Jai Hind'?", "Subhas Chandra Bose", ["Bhagat Singh", "Mahatma Gandhi", "Jawaharlal Nehru"]],
+    ["The Morley-Minto Reforms were introduced in which year?", "1909", ["1919", "1935", "1947"]],
+    ["Who was the founder of Satyashodhak Samaj?", "Jyotirao Phule", ["B.R. Ambedkar", "Periyar", "Swami Vivekananda"]],
+    ["The Battle of Talikota was fought in which year?", "1565", ["1529", "1659", "1757"]],
+    ["Who was the first Indian woman president of Indian National Congress?", "Sarojini Naidu", ["Annie Besant", "Indira Gandhi", "Sucheta Kripalani"]],
+    ["The Government of India Act was passed in which year?", "1935", ["1919", "1909", "1947"]],
+    ["Who led the Bardoli Satyagraha?", "Sardar Vallabhbhai Patel", ["Mahatma Gandhi", "Jawaharlal Nehru", "Rajendra Prasad"]],
+    ["The Battle of Buxar was fought in which year?", "1764", ["1757", "1857", "1526"]],
+    ["Who was known as 'Lokmanya'?", "Bal Gangadhar Tilak", ["Lala Lajpat Rai", "Bipin Chandra Pal", "Gopal Krishna Gokhale"]],
+    ["The August Offer was made in which year?", "1940", ["1942", "1935", "1946"]],
+    ["Who founded the Prarthana Samaj?", "Atmaram Pandurang", ["Raja Ram Mohan Roy", "Dayanand Saraswati", "Swami Vivekananda"]],
+    ["The Battle of Khanwa was fought in which year?", "1527", ["1526", "1556", "1761"]],
+    ["Who was the first President of Indian National Congress?", "W.C. Bonnerjee", ["Dadabhai Naoroji", "Surendranath Banerjee", "Gopal Krishna Gokhale"]],
+    ["The Individual Satyagraha was started in which year?", "1940", ["1930", "1942", "1920"]],
+    ["Who was the last Hindu ruler of Delhi?", "Hem Chandra Vikramaditya (Hemu)", ["Prithviraj Chauhan", "Rana Sanga", "Maharana Pratap"]],
+    ["The Home Rule Movement was started in which year?", "1916", ["1905", "1920", "1930"]],
+    ["Who was called 'Punjab Kesari'?", "Lala Lajpat Rai", ["Bhagat Singh", "Sukhdev", "Chandra Shekhar Azad"]],
+    ["The Wavell Plan was announced in which year?", "1945", ["1946", "1942", "1935"]],
+    ["Who founded the Servants of India Society?", "Gopal Krishna Gokhale", ["Bal Gangadhar Tilak", "Dadabhai Naoroji", "M.G. Ranade"]],
+ ["Who discovered America?", "Christopher Columbus", ["Vasco da Gama", "Magellan", "Cook"]]
+];
+const list = [];
+for(let i=0; i<100; i++){
+    const [q, a, wrongs] = hist[i % hist.length];
+    list.push([q, a, shuffle([a, ...wrongs])]);
+}
+return list;
+})()
+    };
+
+ /* ===============================
+ UI LOGIC - NEXT BUTTON FIXED
+    =============================== */
+  function pickSubject(i){
+  state.sub = i;
+  show('lessons');
+  document.getElementById('sub-name').textContent = subjects[i];
+  renderLessons();
+  }
+  
+  function renderLessons(){
+    const grid = document.getElementById('lesson-grid');
+    grid.innerHTML = '';
+    for(let i=0; i<TOTAL_LESSONS; i++){
+  const done = data.done[state.sub][i];
+  const card = document.createElement('div');
+  card.className = `card ${done ? 'done' : ''}`;
+  card.innerHTML = `Lesson ${i+1}<br><small>${done ? data.score[state.sub][i]+'/5' : 'Locked'}</small>`;
+  if(done || i === 0 || (i > 0 && data.done[state.sub][i-1])){
+    card.onclick = () =>startLesson(i);
+  } else {
+    card.classList.add('locked');
+  }
+  grid.appendChild(card);
+}
+updateStats();
+  }
+
+  function updateStats(){
+    const done = data.done[state.sub].filter(x => x).length;
+    const total = data.score[state.sub].reduce((a,b) => a+b, 0);
+    document.getElementById('stats').innerHTML = `
+    <strong>Progress:</strong> ${done}/${TOTAL_LESSONS} lessons<br>
+    <strong>Total Score:</strong> ${total}/100
+    `;
+  }
+
+  function startLesson(les){
+    state.les = les;
+    state.q = 0;
+    state.correct = 0;
+    selected = null;
+    show('quiz');
+    document.getElementById('lesson-name').textContent = `${subjects[state.sub]} - Lesson ${les+1}`;
+    loadQuestion();
+  }
+
+  function loadQuestion(){
+    const idx = state.les * 5 + state.q;
+    const [question, answer, options] = pool[state.sub][idx];
+
+    document.getElementById('q').textContent = question;
+    const optsDiv = document.getElementById('opts');
+    optsDiv.innerHTML = '';
+
+    options.forEach(opt => {
+        const div = document.createElement('div');
+        div.className = 'option';
+        div.textContent = opt;
+        div.onclick = () => pick(div, opt, answer);
+        optsDiv.appendChild(div);
+    });
+
+    document.getElementById('score').textContent = `Q: ${state.q+1}/5 | Correct: ${state.correct}`;
+
+   // Hide & disable Next button for new question
+   const nextBtn = document.getElementById('next');
+   nextBtn.style.display = 'none';
+   nextBtn.disabled = true;
+   
+   updateBar();
+}
+
+function pick(el, chosen,correct){
+    if(selected) return;
+  selected = chosen;
+  
+  const allOpts = document.querySelectorAll('.option');
+  allOpts.forEach(o => {
+    o.style.pointerEvent = 'none';
+    if(o.textContent === correct) o.classList.add('correct');
+    else if(o.textContent === chosen && chosen !== correct) o.classList.add('wrong');
+  });
+
+  if(chosen === correct) state.correct++;
+
+  const nextBtn = document.getElementById('next');
+  nextBtn.onclick = nextQ; //YE LINE ADD KI
+  nextBtn.style.display = 'inline-block';
+  nextBtn.disabled = false;
+}
+
+function nextQ(){
+    state.q++;
+    selected = null;
+
+    if(state.q >= 5){
+        finishLesson();
+    } else {
+        loadQuestion();
+    }
+}
+
+function updateBar(){
+    const percent = (state.q / 5) * 100;
+    document.getElementById('prog').style.width = percent + '%';
+}
+
+function finishLesson(){
+    data.done[state.sub][state.les] = true;
+    data.score[state.sub][state.les] = state.correct;
+    save();
+    show('result');
+    const pct = Math.round((state.correct/5)*100);
+    document.getElementById('res-score').innerHTML = `
+    <p><strong>Score: ${state.correct}/5(${pct}%)</strong></p>
+    ${state.correct === 5 ? '<p style="color:#55a630;">Perfact!</p>' : ''}
+    `;
+}
+
+function show(id){
+    ['subjects','lessons','quiz','result'].forEach(x => {
+      document.getElementById(x).classList.toggle('hidden', x !== id);
+    });
+}
+
+function goBack(to){
+    show(to);
+    if(to === 'lessons') renderLessons();
+}
+
+function shuffle(arr){
+    const a =[...arr];
+    for(let i=a.length-1; i>0; i--){
+        const j = Math.floor(Math.random()*(i+1));
+        [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+}
+//Start
+show('subjects');
+</script>
+    </body>
+</html>
